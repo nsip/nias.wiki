@@ -21,6 +21,12 @@ The NIAS workflow uses a chain of microservices, receiving content from a REST c
 
 * Kafka topic: `sifxml.validated`, message: `TOPIC topic.stream` + _xml-node_ >> Moneta key: _xml-node_ RefId, value: _xml-node_
 
+* HTTP POST _staffcsv_ to  `/:naplan/:csv_staff/` >> Kafka topic: `naplan.csv_staff`, message: _staffcsv_ >> Kafka topic: `naplan.sifxmlout_staff `, message: _csv2sif_(_staffcsv_)
+* HTTP POST _studentcsv_ to  `/:naplan/:csv/` >> Kafka topic: `naplan.csv`, message: _studentcsv_ >> Kafka topic: `naplan.sifxmlout `, message: _csv2sif_(_studentcsv_)
+* HTTP POST _staffxml_ to  `/:naplan/:sifxml_staff/` >> Kafka topic: `naplan.sifxml_staff.none`, message: _staffxml_ >> Kafka topic: `naplan.csvstaff_out `, message: _sif2csv_(_staffxml_)
+* HTTP POST _studentxml_ to  `/:naplan/:sifxml/` >> Kafka topic: `naplan.sifxml.none`, message: _studentxml_ >> Kafka topic: `naplan.csv_out `, message: _sif2csv_(_studentxml_)
+
+
 
 ## REST calls
 
@@ -117,3 +123,29 @@ The NIAS workflow uses a chain of microservices, receiving content from a REST c
     * **Format**: SIF/XML object _xml-node_ with header `TOPIC: topic.stream`
   * **Output**: Moneta Key/Value database
     * **Content**: Key: _xml-node_ RefId; Value: _xml-node_
+
+## NAPLAN microservices
+
+* `cons-prod-csv2sif-staffpersonal-naplanreg-parser.rb`
+  * **Input**: Kafka stream **naplan.csv_staff**
+    * **Format**: CSV following NAPLAN specification for staff records
+  * **Output**: Kafka stream **naplan.sifxmlout_staff**
+    * **Content**: XML following NAPLAN specification for staff records
+
+* `cons-prod-csv2sif-studentpersonal-naplanreg-parser.rb`
+  * **Input**: Kafka stream **naplan.csv**
+    * **Format**: CSV following NAPLAN specification for student records
+  * **Output**: Kafka stream **naplan.sifxmlout**
+    * **Content**: XML following NAPLAN specification for student records
+
+* `cons-prod-csv2sif-studentpersonal-naplanreg-parser.rb`
+  * **Input**: Kafka stream **naplan.sifxml_staff.none**
+    * **Format**: XML following NAPLAN specification for staff records
+  * **Output**: Kafka stream **naplan.csvstaff_out**
+    * **Content**: CSV following NAPLAN specification for staff records
+
+* `cons-prod-sif2scv-studentpersonal-naplanreg-parser.rb`
+  * **Input**: Kafka stream **naplan.sifxml_staff.none**
+    * **Format**: XML following NAPLAN specification for student records
+  * **Output**: Kafka stream **naplan.csvstaff_out**
+    * **Content**: CSV following NAPLAN specification for student records
