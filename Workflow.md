@@ -4,10 +4,17 @@ The NIAS workflow uses a chain of microservices, receiving content from a REST c
 
 ## Summary
 
-* HTTP POST _xml_ to  `/:topic/:stream/bulk` > Kafka topic `sifxml.bulkingest` message _xml-fragment1_, _xml-fragment2_, _xml-fragment3_ ...
-  * HTTP POST _xml_ to  `/:topic/:stream` > Kafka topic `sifxml.ingest` message _xml_
-* Kafka topic `sifxml.bulkingest` message _xml-fragment1_, _xml-fragment2_, _xml-fragment3_ ... > Kafka topic `sifxml.validated` message _xml-node1_, _xml-node2_, _xml-node3_ ...
-  * Kafka topic `sifxml.ingest` message _xml_ ... > Kafka topic `sifxml.validated` message _xml-node1_, _xml-node2_, _xml-node3_ ...
+* HTTP POST _xml_ to  `/:topic/:stream/bulk` >> Kafka topic: `sifxml.bulkingest`, message: `TOPIC topic.stream` + _xml-fragment1_, _xml-fragment2_, _xml-fragment3_ ...
+  * HTTP POST _xml_ to  `/:topic/:stream` >> Kafka topic: `sifxml.ingest`, message: `TOPIC topic.stream` + _xml_
+* Kafka topic: `sifxml.bulkingest`, message: `TOPIC topic.stream` + _xml-fragment1_, _xml-fragment2_, _xml-fragment3_ ... >> Kafka topic: `sifxml.validated`, message: `TOPIC topic.stream` + _xml-node1_, `TOPIC topic.stream` + _xml-node2_, `TOPIC topic.stream` + _xml-node3_ ...
+  * Kafka topic: `sifxml.ingest`, message: `TOPIC topic.stream` + _xml_ ... >> Kafka topic: `sifxml.validated`, message: `TOPIC topic.stream` + _xml-node1_, `TOPIC topic.stream` + _xml-node2_, `TOPIC topic.stream` + _xml-node3_ ...
+* Kafka topic: `sifxml.validated`, message: `TOPIC topic.stream` + _xml-node_ >> Kafka topic: `topic.stream.none`, message: _xml-node_
+  * Kafka topic: `sifxml.validated`, message: `TOPIC topic.stream` + _xml-node_ >> Kafka topic: `topic.stream.low`, message: _redacted_extreme_(_xml-node_)
+  * Kafka topic: `sifxml.validated`, message: `TOPIC topic.stream` + _xml-node_ >> Kafka topic: `topic.stream.medium`, message: _redacted_high_(_redacted_extreme_(_xml-node_))
+  * Kafka topic: `sifxml.validated`, message: `TOPIC topic.stream` + _xml-node_ >> Kafka topic: `topic.stream.high`, message: _redacted_medium_(_redacted_high_(_redacted_extreme_(_xml-node_)))
+  * Kafka topic: `sifxml.validated`, message: `TOPIC topic.stream` + _xml-node_ >> Kafka topic: `topic.stream.extreme`, message: _redacted_low_(_redacted_medium_(_redacted_high_(_redacted_extreme_(_xml-node_))))
+
+
 
 ## REST calls
 
@@ -36,7 +43,7 @@ The NIAS workflow uses a chain of microservices, receiving content from a REST c
   * **Input**: HTTP POST _xml_ to  `/:topic/:stream/bulk`  
     * **Format**: XML, assumed to be SIF collection
   * **Output**: Kafka stream **sifxml.bulkingest**
-    * **Content**: _xml_ with header `TOPIC: topic.stream, split up into blocks of 950 KB, each but the last terminating in `===snip nn===`
+    * **Content**: _xml_ with header `TOPIC: topic.stream`, split up into blocks of 950 KB, each but the last terminating in `===snip nn===`
   * **Constraints**: XML less than 500 MB
 
 * `ssf/ssf_server.rb` 
@@ -46,22 +53,36 @@ The NIAS workflow uses a chain of microservices, receiving content from a REST c
 
 ## SSF microservices
 
-* `cons-prod-sif-bulk-ingest-validate.rb` : _xml-fragment1_, _xml-fragment2_, _xml-fragment3_ ...  in Kafka stream **sifxml.bulkingest**
+* `cons-prod-sif-bulk-ingest-validate.rb`
   * **Input**: Kafka stream **sifxml.bulkingest**
-    * **Format**: sequence of XML fragments, all but the last terminating in `===snip nn===`
+    * **Format**: sequence of XML fragments _xml-fragment1_, _xml-fragment2_, _xml-fragment3_, all but the last terminating in `===snip nn===`; whole message has header `TOPIC: topic.stream`
   * **Output 1**: Kafka stream **sifxml.errors**
     * **Content**: All well-formedness or validation errors from parsing _xml_, the concatenation of _xml-fragment1_, _xml-fragment2_, _xml-fragment3_ ... (with `===snip nn===` stripped out)
     * **Constraint**: _xml_ is malformed or invalid
   * **Output 2**: Kafka stream **sifxml.validation**
-    * **Content**: _xml-node1_, _xml-node2_, _xml-node3_, ... : one message for each child node of _xml_
+    * **Content**: _xml-node1_, _xml-node2_, _xml-node3_, ... : one message for each child node of _xml_, each message with header `TOPIC: topic.stream`
     * **Constraint**: _xml_ is valid
 
-* `cons-prod-sif-ingest-validate.rb` : _xml_ ...  in Kafka stream **sifxml.bulkingest**
+* `cons-prod-sif-ingest-validate.rb` 
   * **Input**: Kafka stream **sifxml.ingest**
-    * **Format**: SIF/XML collection
+    * **Format**: SIF/XML collection _xml_
   * **Output 1**: Kafka stream **sifxml.errors**
     * **Content**: All well-formedness or validation errors from parsing _xml_
     * **Constraint**: _xml_ is malformed or invalid
   * **Output 2**: Kafka stream **sifxml.validation**
-    * **Content**: _xml-node1_, _xml-node2_, _xml-node3_, ... : one message for each child node of _xml_
+    * **Content**: _xml-node1_, _xml-node2_, _xml-node3_, ... : one message for each child node of _xml_, each message with header `TOPIC: topic.stream`
     * **Constraint**: _xml_ is valid
+
+* `cons-prod-privacyfilter.rb`  
+  * **Input**: Kafka stream **sifxml.validated**
+    * **Format**: SIF/XML object _xml-node_ with header `TOPIC: topic.stream`
+  * **Output 1**: Kafka stream `topic.stream`.**none**
+    * **Content**: _xml-node_ with all content matching xpaths in privacyfilters/
+  * **Output 2**: Kafka stream `topic.stream`.**low**
+    * **Content**: _xml-node_ with all content matching xpaths in `privacyfilters/extreme.xpath` redacted
+  * **Output 3**: Kafka stream `topic.stream`.**medium**
+    * **Content**: _xml-node_ with all content matching xpaths in `privacyfilters/extreme.xpath`, `privacyfilters/high.xpath` redacted
+  * **Output 4**: Kafka stream `topic.stream`.**high**
+    * **Content**: _xml-node_ with all content matching xpaths in `privacyfilters/extreme.xpath`, `privacyfilters/high.xpath`, `privacyfilters/medium.xpath` redacted
+  * **Output 5**: Kafka stream `topic.stream`.**extreme**
+    * **Content**: _xml-node_ with all content matching xpaths in `privacyfilters/extreme.xpath`, `privacyfilters/high.xpath`, `privacyfilters/medium.xpath`, `privacyfilters/low.xpath` redacted
