@@ -47,8 +47,12 @@ The NIAS workflow uses a chain of microservices, receiving content from a REST c
 * `ssf/ssf_server.rb` 
   * **Input**: HTTP POST _csv_ to  `/:topic/:stream`  
     * **Format**: CSV
-  * **Output**: Kafka stream `/:topic/:stream` 
+  * **Output1**: Kafka stream `/csv/errors` 
+    * **Content**:  _csv_ errors
+    * **Constraints**: CSV is malformed
+  * **Output2**: Kafka stream `/:topic/:stream` 
     * **Content**:  _csv_ parsed into JSON
+    * **Constraints**: CSV is valid
   * **Constraints**: XML less than 1 MB
 
 * `ssf/ssf_server.rb` 
