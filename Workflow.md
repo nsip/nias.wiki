@@ -50,6 +50,9 @@ The NIAS workflow uses a chain of microservices, receiving content from a REST c
   * **Output1**: Kafka stream `/csv/errors` 
     * **Content**:  _csv_ errors
     * **Constraints**: CSV is malformed
+  * **Output1**: Kafka stream `/csv/errors` 
+    * **Content**:  _csv_ errors
+    * **Constraints**: CSV violates CSV schema, for specific topics with defined schemas (`naplan.csv_staff`, `naplan.csv`)
   * **Output2**: Kafka stream `/:topic/:stream` 
     * **Content**:  _csv_ parsed into JSON
     * **Constraints**: CSV is valid
@@ -132,23 +135,15 @@ The NIAS workflow uses a chain of microservices, receiving content from a REST c
 
 * `cons-prod-csv2sif-staffpersonal-naplanreg-parser.rb`
   * **Input**: Kafka stream **naplan.csv_staff**
-    * **Format**: CSV
-  * **Output1**: Kafka stream **csv.errors**
-    * **Content**: CSV errors
-    * **Conditions**: CSV does not follow NAPLAN specification for staff records
-  * **Output2**: Kafka stream **naplan.sifxmlout_staff**
+    * **Format**: CSV following NAPLAN specification for staff records
+  * **Output1**: Kafka stream **naplan.sifxmlout_staff**
     * **Content**: XML following NAPLAN specification for staff records
-    * **Conditions**: CSV follows NAPLAN specification for staff records
 
 * `cons-prod-csv2sif-studentpersonal-naplanreg-parser.rb`
   * **Input**: Kafka stream **naplan.csv**
-    * **Format**: CSV
-  * **Output1**: Kafka stream **csv.errors**
-    * **Content**: CSV errors
-    * **Conditions**: CSV does not follow NAPLAN specification for student records
-  * **Output2**: Kafka stream **naplan.sifxmlout**
+    * **Format**: CSV following NAPLAN specification for student records
+  * **Output**: Kafka stream **naplan.sifxmlout**
     * **Content**: XML following NAPLAN specification for student records
-    * **Conditions**: CSV follows NAPLAN specification for student records
 
 * `cons-prod-csv2sif-studentpersonal-naplanreg-parser.rb`
   * **Input**: Kafka stream **naplan.sifxml_staff.none**
