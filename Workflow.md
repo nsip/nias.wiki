@@ -136,6 +136,12 @@ The NIAS workflow uses a chain of microservices, receiving content from a REST c
   * **Output**: Moneta Key/Value database
     * **Content**: Key: _xml-node_ RefId; Value: _xml-node_
 
+* `cons-sms-json-storage.rb`
+  * **Input**: Kafka stream **json.storage**
+    * **Format**: JSON object _json_ with header `TOPIC: topic.stream`
+  * **Output**: Moneta Key/Value database
+    * **Content**: Key: _topic.stream::id_ (where id is extracted from record); Value: _json_
+
 ## NAPLAN microservices
 
 * `cons-prod-csv2sif-staffpersonal-naplanreg-parser.rb`
