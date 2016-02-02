@@ -40,8 +40,10 @@ The NIAS workflow uses a chain of microservices, receiving content from a REST c
 * `ssf/ssf_server.rb` 
   * **Input**: HTTP POST _json_ to  `/:topic/:stream`  
     * **Format**: _json_ : JSON
-  * **Output**: Kafka stream `/:topic/:stream` 
+  * **Output1**: Kafka stream `/:topic/:stream` 
     * **Content**: _json_
+  * **Output2**: Kafka stream `json.storage` 
+    * **Content**: _json_ with header `TOPIC: topic.stream`
   * **Constraints**: JSON less than 1 MB
 
 * `ssf/ssf_server.rb` 
@@ -53,8 +55,11 @@ The NIAS workflow uses a chain of microservices, receiving content from a REST c
   * **Output1**: Kafka stream `/csv/errors` 
     * **Content**:  _csv_ errors
     * **Constraints**: CSV violates CSV schema, for specific topics with defined schemas (`naplan.csv_staff`, `naplan.csv`)
-  * **Output2**: Kafka stream `/:topic/:stream` 
+  * **Output3**: Kafka stream `/:topic/:stream` 
     * **Content**:  _csv_ parsed into JSON
+    * **Constraints**: CSV is valid
+  * **Output4**: Kafka stream `json.storage` 
+    * **Content**:  _csv_ parsed into JSON with header `TOPIC: topic.stream`
     * **Constraints**: CSV is valid
   * **Constraints**: XML less than 1 MB
 
