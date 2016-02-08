@@ -21,8 +21,8 @@ The NIAS workflow uses a chain of microservices, receiving content from a REST c
 
 * Kafka topic: `sifxml.validated`, message: `TOPIC topic.stream` + _xml-node_ >> Moneta key: _xml-node_ RefId, value: _xml-node_
 
-* HTTP POST _staffcsv_ to  `/:naplan/:csv_staff/` >> Kafka topic: `naplan.csv_staff`, message: _staffcsv_ >> Kafka topic: `naplan.sifxmlout_staff `, message: _csv2sif_(_staffcsv_)
-* HTTP POST _studentcsv_ to  `/:naplan/:csv/` >> Kafka topic: `naplan.csv`, message: _studentcsv_ >> Kafka topic: `naplan.sifxmlout `, message: _csv2sif_(_studentcsv_)
+* HTTP POST _staffcsv_ to  `/:naplan/:csv_staff/` >> Kafka topic: `naplan.csv_staff`, message: _staffcsv_ >> Kafka topic: `sifxml.ingest `, message: `TOPIC naplan.sifxmlout_staff` + _csv2sif_(_staffcsv_) >> Kafka topic: `naplan.sifxmlout_staff.none `, message: _csv2sif_(_staffcsv_)
+* HTTP POST _studentcsv_ to  `/:naplan/:csv/` >> Kafka topic: `naplan.csv`, message: _studentcsv_ >> Kafka topic: `sifxml.ingest `, message: `TOPIC naplan.sifxmlout` + _csv2sif_(_studentcsv_) >> Kafka topic: `naplan.sifxmlout.none `, message: _csv2sif_(_studentcsv_)
 * HTTP POST _staffxml_ to  `/:naplan/:sifxml_staff/` >> Kafka topic: `naplan.sifxml_staff.none`, message: _staffxml_ >> Kafka topic: `naplan.csvstaff_out `, message: _sif2csv_(_staffxml_)
 * HTTP POST _studentxml_ to  `/:naplan/:sifxml/` >> Kafka topic: `naplan.sifxml.none`, message: _studentxml_ >> Kafka topic: `naplan.csv_out `, message: _sif2csv_(_studentxml_)
 
@@ -83,7 +83,10 @@ The NIAS workflow uses a chain of microservices, receiving content from a REST c
   * **Output 1**: Kafka stream **sifxml.errors**
     * **Content**: All well-formedness or validation errors from parsing _xml_, the concatenation of _xml-fragment1_, _xml-fragment2_, _xml-fragment3_ ... (with `===snip nn===` stripped out)
     * **Constraint**: _xml_ is malformed or invalid
-  * **Output 2**: Kafka stream **sifxml.validation**
+  * **Output 2**: Kafka stream **csv.errors**
+    * **Content**: All well-formedness or validation errors from parsing _xml_
+    * **Constraint**: _xml_ is malformed or invalid, and _xml_ has been converted from CSV file, containing a comment with CSV line number
+  * **Output 3**: Kafka stream **sifxml.validation**
     * **Content**: _xml-node1_, _xml-node2_, _xml-node3_, ... : one message for each child node of _xml_, each message with header `TOPIC: topic.stream`
     * **Constraint**: _xml_ is valid
 
@@ -93,7 +96,10 @@ The NIAS workflow uses a chain of microservices, receiving content from a REST c
   * **Output 1**: Kafka stream **sifxml.errors**
     * **Content**: All well-formedness or validation errors from parsing _xml_
     * **Constraint**: _xml_ is malformed or invalid
-  * **Output 2**: Kafka stream **sifxml.validation**
+  * **Output 2**: Kafka stream **csv.errors**
+    * **Content**: All well-formedness or validation errors from parsing _xml_
+    * **Constraint**: _xml_ is malformed or invalid, and _xml_ has been converted from CSV file, containing a comment with CSV line number
+  * **Output 3**: Kafka stream **sifxml.validation**
     * **Content**: _xml-node1_, _xml-node2_, _xml-node3_, ... : one message for each child node of _xml_, each message with header `TOPIC: topic.stream`
     * **Constraint**: _xml_ is valid
 
@@ -147,14 +153,16 @@ The NIAS workflow uses a chain of microservices, receiving content from a REST c
 * `cons-prod-csv2sif-staffpersonal-naplanreg-parser.rb`
   * **Input**: Kafka stream **naplan.csv_staff**
     * **Format**: CSV following NAPLAN specification for staff records
-  * **Output1**: Kafka stream **naplan.sifxmlout_staff**
-    * **Content**: XML following NAPLAN specification for staff records
+  * **Output**: Kafka stream **sifxml.ingest**
+    * **Content**: `TOPIC: naplan.sifxmlout_staff` + `CSV line {linenumber}` + XML following NAPLAN specification for staff records
+    * Note: this payload will be validated as all other SIF payloads. If valid, it will end up on `naplan.sifxmlout_staff.none`
 
 * `cons-prod-csv2sif-studentpersonal-naplanreg-parser.rb`
   * **Input**: Kafka stream **naplan.csv**
     * **Format**: CSV following NAPLAN specification for student records
-  * **Output**: Kafka stream **naplan.sifxmlout**
-    * **Content**: XML following NAPLAN specification for student records
+  * **Output**: Kafka stream **sifxml.ingest**
+    * **Content**: `TOPIC: naplan.sifxmlou` + `CSV line {linenumber}` + XML following NAPLAN specification for student records
+    * Note: this payload will be validated as all other SIF payloads. If valid, it will end up on `naplan.sifxmlout.none`
 
 * `cons-prod-csv2sif-studentpersonal-naplanreg-parser.rb`
   * **Input**: Kafka stream **naplan.sifxml_staff.none**
