@@ -83,10 +83,7 @@ The NIAS workflow uses a chain of microservices, receiving content from a REST c
   * **Output 1**: Kafka stream **sifxml.errors**
     * **Content**: All well-formedness or validation errors from parsing _xml_, the concatenation of _xml-fragment1_, _xml-fragment2_, _xml-fragment3_ ... (with `===snip nn===` stripped out)
     * **Constraint**: _xml_ is malformed or invalid
-  * **Output 2**: Kafka stream **csv.errors**
-    * **Content**: All well-formedness or validation errors from parsing _xml_
-    * **Constraint**: _xml_ is malformed or invalid, and _xml_ has been converted from CSV file, containing a comment with CSV line number
-  * **Output 3**: Kafka stream **sifxml.validation**
+  * **Output 2**: Kafka stream **sifxml.validation**
     * **Content**: _xml-node1_, _xml-node2_, _xml-node3_, ... : one message for each child node of _xml_, each message with header `TOPIC: topic.stream`
     * **Constraint**: _xml_ is valid
 
