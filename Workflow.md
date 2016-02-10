@@ -168,7 +168,7 @@ The NIAS workflow uses a chain of microservices, receiving content from a REST c
     * **Content**: CSV following NAPLAN specification for staff records
 
 * `cons-prod-sif2scv-studentpersonal-naplanreg-parser.rb`
-  * **Input**: Kafka stream **naplan.sifxml_staff.none**
+  * **Input**: Kafka stream **naplan.sifxml.none**
     * **Format**: XML following NAPLAN specification for student records
-  * **Output**: Kafka stream **naplan.csvstaff_out**
+  * **Output**: Kafka stream **naplan.csv_out**
     * **Content**: CSV following NAPLAN specification for student records
