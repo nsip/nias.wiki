@@ -150,16 +150,23 @@ The NIAS workflow uses a chain of microservices, receiving content from a REST c
 * `cons-prod-csv2sif-staffpersonal-naplanreg-parser.rb`
   * **Input**: Kafka stream **naplan.csv_staff**
     * **Format**: CSV following NAPLAN specification for staff records
-  * **Output**: Kafka stream **sifxml.ingest**
+  * **Output1**: Kafka stream **sifxml.ingest**
     * **Content**: `TOPIC: naplan.sifxmlout_staff` + `CSV line {linenumber}` + XML following NAPLAN specification for staff records
+    * **Constraint**: CSV record has NAPLAN staff header LocalStaffId 
     * Note: this payload will be validated as all other SIF payloads. If valid, it will end up on `naplan.sifxmlout_staff.none`
+  * **Output2**: Kafka stream **csv.errors**
+    * **Content**: Alert that wrong record type uploaded
+    * **Constraint**: CSV record has NAPLAN student header LocalId 
 
 * `cons-prod-csv2sif-studentpersonal-naplanreg-parser.rb`
   * **Input**: Kafka stream **naplan.csv**
     * **Format**: CSV following NAPLAN specification for student records
-  * **Output**: Kafka stream **sifxml.ingest**
+  * **Output1**: Kafka stream **sifxml.ingest**
     * **Content**: `TOPIC: naplan.sifxmlou` + `CSV line {linenumber}` + XML following NAPLAN specification for student records
     * Note: this payload will be validated as all other SIF payloads. If valid, it will end up on `naplan.sifxmlout.none`
+  * **Output2**: Kafka stream **csv.errors**
+    * **Content**: Alert that wrong record type uploaded
+    * **Constraint**: CSV record has NAPLAN staff header LocaStafflId 
 
 * `cons-prod-sif2csv-studentpersonal-naplanreg-parser.rb`
   * **Input**: Kafka stream **naplan.sifxml_staff.none**
