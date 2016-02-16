@@ -192,3 +192,6 @@ The NIAS workflow uses a chain of microservices, receiving content from a REST c
   * **Output3**: Kafka stream **sifxml.errors**
     * **Content**: Error report on duplicate key
     * **Constraint**: Key _school+localid::(ASL School Id + Local Id)_ is not unique in Redis; Key: _school+name+dob::(ASL School Id + Given Name + Last Name + Date Of Birth)_ is not unique in Redis
+  * **Output3**: Kafka stream **sifxml.errors**
+    * **Content**: Error report on duplicate key
+    * **Constraint**: Key _school+localid::(ASL School Id + Local Id)_ is not unique in Redis; Key: _school+name+dob::(ASL School Id + Given Name + Last Name + Date Of Birth)_ is not unique in Redis, and _xml_ has been converted from CSV file, containing a comment with CSV line number
