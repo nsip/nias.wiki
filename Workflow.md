@@ -10,16 +10,18 @@ The NIAS workflow uses a chain of microservices, receiving content from a REST c
 * Kafka topic: `sifxml.bulkingest`, message: `TOPIC topic.stream` + _xml-fragment1_, _xml-fragment2_, _xml-fragment3_ ... >> Kafka topic: `sifxml.validated`, message: `TOPIC topic.stream` + _xml-node1_, `TOPIC topic.stream` + _xml-node2_, `TOPIC topic.stream` + _xml-node3_ ...
   * Kafka topic: `sifxml.ingest`, message: `TOPIC topic.stream` + _xml_ ... >> Kafka topic: `sifxml.validated`, message: `TOPIC topic.stream` + _xml-node1_, `TOPIC topic.stream` + _xml-node2_, `TOPIC topic.stream` + _xml-node3_ ...
 
-* Kafka topic: `sifxml.validated`, message: `TOPIC topic.stream` + _xml-node_ >> Kafka topic: `topic.stream.none`, message: _xml-node_
-  * Kafka topic: `sifxml.validated`, message: `TOPIC topic.stream` + _xml-node_ >> Kafka topic: `topic.stream.low`, message: _redacted_extreme_(_xml-node_)
-  * Kafka topic: `sifxml.validated`, message: `TOPIC topic.stream` + _xml-node_ >> Kafka topic: `topic.stream.medium`, message: _redacted_high_(_redacted_extreme_(_xml-node_))
-  * Kafka topic: `sifxml.validated`, message: `TOPIC topic.stream` + _xml-node_ >> Kafka topic: `topic.stream.high`, message: _redacted_medium_(_redacted_high_(_redacted_extreme_(_xml-node_)))
-  * Kafka topic: `sifxml.validated`, message: `TOPIC topic.stream` + _xml-node_ >> Kafka topic: `topic.stream.extreme`, message: _redacted_low_(_redacted_medium_(_redacted_high_(_redacted_extreme_(_xml-node_))))
+* Kafka topic: `sifxml.validated`, message _m_ >> Kafka topic: `sifxml.processed`, message _m_ 
 
-* Kafka topic: `sifxml.validated`, message: `TOPIC topic.stream` + _xml-node_ >> Kafka topic: `sms.indexer`, message: tuple representing graph information of _xml-node_
+* Kafka topic: `sifxml.processed`, message: `TOPIC topic.stream` + _xml-node_ >> Kafka topic: `topic.stream.none`, message: _xml-node_
+  * Kafka topic: `sifxml.processed`, message: `TOPIC topic.stream` + _xml-node_ >> Kafka topic: `topic.stream.low`, message: _redacted_extreme_(_xml-node_)
+  * Kafka topic: `sifxml.processed`, message: `TOPIC topic.stream` + _xml-node_ >> Kafka topic: `topic.stream.medium`, message: _redacted_high_(_redacted_extreme_(_xml-node_))
+  * Kafka topic: `sifxml.processed`, message: `TOPIC topic.stream` + _xml-node_ >> Kafka topic: `topic.stream.high`, message: _redacted_medium_(_redacted_high_(_redacted_extreme_(_xml-node_)))
+  * Kafka topic: `sifxml.processed`, message: `TOPIC topic.stream` + _xml-node_ >> Kafka topic: `topic.stream.extreme`, message: _redacted_low_(_redacted_medium_(_redacted_high_(_redacted_extreme_(_xml-node_))))
+
+* Kafka topic: `sifxml.processed`, message: `TOPIC topic.stream` + _xml-node_ >> Kafka topic: `sms.indexer`, message: tuple representing graph information of _xml-node_
 * Kafka topic: `sms.indexer`, message: tuple representing graph information of _xml-node_ >> Redis: sets representing the contribution of _xml-node_ to the graph of nodes
 
-* Kafka topic: `sifxml.validated`, message: `TOPIC topic.stream` + _xml-node_ >> Moneta key: _xml-node_ RefId, value: _xml-node_
+* Kafka topic: `sifxml.processed`, message: `TOPIC topic.stream` + _xml-node_ >> Moneta key: _xml-node_ RefId, value: _xml-node_
 
 * HTTP POST _staffcsv_ to  `/:naplan/:csv_staff/` >> Kafka topic: `naplan.csv_staff`, message: _staffcsv_ >> Kafka topic: `sifxml.ingest `, message: `TOPIC naplan.sifxmlout_staff` + _csv2sif_(_staffcsv_) >> Kafka topic: `naplan.sifxmlout_staff.none `, message: _csv2sif_(_staffcsv_) >> Moneta key: `naplan.csv_staff`::LocalId(_staffcsv_), value: _staffcsv_
 * HTTP POST _studentcsv_ to  `/:naplan/:csv/` >> Kafka topic: `naplan.csv`, message: _studentcsv_ >> Kafka topic: `sifxml.ingest `, message: `TOPIC naplan.sifxmlout` + _csv2sif_(_studentcsv_) >> Kafka topic: `naplan.sifxmlout.none `, message: _csv2sif_(_studentcsv_) >> Moneta key: `naplan.csv`::LocalId(_studentcsv_), value: _studentcsv_
@@ -100,8 +102,15 @@ The NIAS workflow uses a chain of microservices, receiving content from a REST c
     * **Content**: _xml-node1_, _xml-node2_, _xml-node3_, ... : one message for each child node of _xml_, each message with header `TOPIC: topic.stream`
     * **Constraint**: _xml_ is valid
 
+* `cons-prod-sif-process.rb` 
+  * **Input**: Kafka stream **sifxml.ingest**
+    * **Format**: SIF/XML collection _xml_
+  * **Output 1**: Kafka stream **sifxml.processed**
+    * **Content**: _xml_ subject to any needed processing
+
+
 * `cons-prod-privacyfilter.rb`  
-  * **Input**: Kafka stream **sifxml.validated**
+  * **Input**: Kafka stream **sifxml.processed**
     * **Format**: SIF/XML object _xml-node_ with header `TOPIC: topic.stream`
   * **Output 1**: Kafka stream `topic.stream`.**none**
     * **Content**: _xml-node_ with all content matching xpaths in privacyfilters/
@@ -117,7 +126,7 @@ The NIAS workflow uses a chain of microservices, receiving content from a REST c
 ## SMS microservices
 
 * `cons-prod-sif-parser.rb`
-  * **Input**: Kafka stream **sifxml.validated**
+  * **Input**: Kafka stream **sifxml.processed**
     * **Format**: SIF/XML object _xml-node_ with header `TOPIC: topic.stream`
   * **Output**: Kafka stream **sms.indexer**
     * **Content**: JSON tuple used to represent graphable information about _xml-node_: 
@@ -134,7 +143,7 @@ The NIAS workflow uses a chain of microservices, receiving content from a REST c
     * **Content**: Sets representing the contribution of _xml-node_ to the graph of nodes
 
 * `cons-sms-storage.rb`
-  * **Input**: Kafka stream **sifxml.validated**
+  * **Input**: Kafka stream **sifxml.processed**
     * **Format**: SIF/XML object _xml-node_ with header `TOPIC: topic.stream`
   * **Output**: Moneta Key/Value database
     * **Content**: Key: _xml-node_ RefId; Value: _xml-node_
@@ -181,7 +190,7 @@ The NIAS workflow uses a chain of microservices, receiving content from a REST c
     * **Content**: CSV following NAPLAN specification for student records
 
 * `cons-prod-studentpersonal-naplanreg-unique-ids-storage.rb`
-  * **Input**: Kafka stream **sifxml.validated**
+  * **Input**: Kafka stream **sifxml.processed**
     * **Format**: XML following NAPLAN specification for student records
   * **Output1**: Redis database
     * **Content**: Key: _school+localid::(ASL School Id + Local Id)_ ; Value: XML RefId
