@@ -162,7 +162,7 @@ The NIAS workflow uses a chain of microservices, receiving content from a REST c
   * **Input**: Kafka stream **naplan.csv**
     * **Format**: CSV following NAPLAN specification for student records
   * **Output1**: Kafka stream **sifxml.ingest**
-    * **Content**: `TOPIC: naplan.sifxmlou` + `CSV line {linenumber}` + XML following NAPLAN specification for student records
+    * **Content**: `TOPIC: naplan.sifxmlout` + `CSV line {linenumber}` + XML following NAPLAN specification for student records
     * Note: this payload will be validated as all other SIF payloads. If valid, it will end up on `naplan.sifxmlout.none`
   * **Output2**: Kafka stream **csv.errors**
     * **Content**: Alert that wrong record type uploaded
@@ -179,3 +179,16 @@ The NIAS workflow uses a chain of microservices, receiving content from a REST c
     * **Format**: XML following NAPLAN specification for student records
   * **Output**: Kafka stream **naplan.csv_out**
     * **Content**: CSV following NAPLAN specification for student records
+
+* `cons-prod-studentpersonal-naplanreg-unique-ids-storage.rb`
+  * **Input**: Kafka stream **sifxml.ingest**
+    * **Format**: XML following NAPLAN specification for student records
+  * **Output1**: Redis database
+    * **Content**: Key: _school+localid::(ASL School Id + Local Id)_ ; Value: XML RefId
+    * **Constraint**: Key is unique in Redis
+  * **Output2**: Redis database
+    * **Content**: Key: _school+name+dob::(ASL School Id + Given Name + Last Name + Date Of Birth)_ ; Value: XML RefId
+    * **Constraint**: Key is unique in Redis
+  * **Output3**: Kafka stream **sifxml.errors**
+    * **Content**: Error report on duplicate key
+    * **Constraint**: Key _school+localid::(ASL School Id + Local Id)_ is not unique in Redis; Key: _school+name+dob::(ASL School Id + Given Name + Last Name + Date Of Birth)_ is not unique in Redis
