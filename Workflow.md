@@ -229,3 +229,9 @@ The NIAS workflow uses a chain of microservices, receiving content from a REST c
     * **Content**: XML following NAPLAN specification for student records + Platform Student Identifier (if not already supplied)
     * **Constraint**: XML source topic is `naplan.sifxml` or `naplan.sifxmlout`
 
+* `cons-prod-sif2csv-SRM-validate.rb`
+  * **Input**: Kafka stream **sifxml.processed**
+    * **Format**: XML following NAPLAN specification for student records
+  * **Output**: Kafka stream **naplan.srm_errors**
+    * **Content**: Any instances where XML violates the Student Registration Management system's validation rules
+    * **Constraint**: XML source topic is `naplan.sifxml` or `naplan.sifxml_staff`
