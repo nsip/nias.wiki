@@ -7,22 +7,22 @@ The NIAS workflow uses a chain of microservices, receiving content from a REST c
 * HTTP POST _xml_ to  `/:topic/:stream/bulk` >> Kafka topic: `sifxml.bulkingest`, message: `TOPIC topic.stream` + _xml-fragment1_, _xml-fragment2_, _xml-fragment3_ ...
   * HTTP POST _xml_ to  `/:topic/:stream` >> Kafka topic: `sifxml.ingest`, message: `TOPIC topic.stream` + _xml_
 
-* Kafka topic: `sifxml.bulkingest`, message: `TOPIC topic.stream` + _xml-fragment1_, _xml-fragment2_, _xml-fragment3_ ... >> Kafka topic: `sifxml.validated`, message: `TOPIC topic.stream 1:n` + _xml-node1_, `TOPIC topic.stream 2:n` + _xml-node2_, `TOPIC topic.stream 3:n` + _xml-node3_ ...
-  * Kafka topic: `sifxml.ingest`, message: `TOPIC topic.stream` + _xml_ ... >> Kafka topic: `sifxml.validated`, message: `TOPIC topic.stream 1:n` + _xml-node1_, `TOPIC topic.stream 2:n` + _xml-node2_, `TOPIC topic.stream 3:n` + _xml-node3_ ...
+* Kafka topic: `sifxml.bulkingest`, message: `TOPIC topic.stream` + _xml-fragment1_, _xml-fragment2_, _xml-fragment3_ ... >> Kafka topic: `sifxml.validated`, message: `TOPIC topic.stream 1:n:doc-id` + _xml-node1_, `TOPIC topic.stream 2:n:doc-id` + _xml-node2_, `TOPIC topic.stream 3:n:doc-id` + _xml-node3_ ...
+  * Kafka topic: `sifxml.ingest`, message: `TOPIC topic.stream` + _xml_ ... >> Kafka topic: `sifxml.validated`, message: `TOPIC topic.stream 1:n:doc-id` + _xml-node1_, `TOPIC topic.stream 2:n:doc-id` + _xml-node2_, `TOPIC topic.stream 3:n:doc-id` + _xml-node3_ ...
 
 * Kafka topic: `sifxml.validated`, message _m_ >> Kafka topic: `sifxml.processed`, message _m_ 
 
 
-* Kafka topic: `sifxml.processed`, message: `TOPIC topic.stream m:n` + _xml-node_ >> Kafka topic: `topic.stream.none`, message: _xml-node_
-  * Kafka topic: `sifxml.processed`, message: `TOPIC topic.stream m:n` + _xml-node_ >> Kafka topic: `topic.stream.low`, message: _redacted_extreme_(_xml-node_)
-  * Kafka topic: `sifxml.processed`, message: `TOPIC topic.stream m:n` + _xml-node_ >> Kafka topic: `topic.stream.medium`, message: _redacted_high_(_redacted_extreme_(_xml-node_))
-  * Kafka topic: `sifxml.processed`, message: `TOPIC topic.stream m:n` + _xml-node_ >> Kafka topic: `topic.stream.high`, message: _redacted_medium_(_redacted_high_(_redacted_extreme_(_xml-node_)))
-  * Kafka topic: `sifxml.processed`, message: `TOPIC topic.stream m:n` + _xml-node_ >> Kafka topic: `topic.stream.extreme`, message: _redacted_low_(_redacted_medium_(_redacted_high_(_redacted_extreme_(_xml-node_))))
+* Kafka topic: `sifxml.processed`, message: `TOPIC topic.stream m:n:doc-id` + _xml-node_ >> Kafka topic: `topic.stream.none`, message: _xml-node_
+  * Kafka topic: `sifxml.processed`, message: `TOPIC topic.stream m:n:doc-id` + _xml-node_ >> Kafka topic: `topic.stream.low`, message: _redacted_extreme_(_xml-node_)
+  * Kafka topic: `sifxml.processed`, message: `TOPIC topic.stream m:n:doc-id` + _xml-node_ >> Kafka topic: `topic.stream.medium`, message: _redacted_high_(_redacted_extreme_(_xml-node_))
+  * Kafka topic: `sifxml.processed`, message: `TOPIC topic.stream m:n:doc-id` + _xml-node_ >> Kafka topic: `topic.stream.high`, message: _redacted_medium_(_redacted_high_(_redacted_extreme_(_xml-node_)))
+  * Kafka topic: `sifxml.processed`, message: `TOPIC topic.stream m:n:doc-id` + _xml-node_ >> Kafka topic: `topic.stream.extreme`, message: _redacted_low_(_redacted_medium_(_redacted_high_(_redacted_extreme_(_xml-node_))))
 
-* Kafka topic: `sifxml.processed`, message: `TOPIC topic.stream m:n` + _xml-node_ >> Kafka topic: `sms.indexer`, message: tuple representing graph information of _xml-node_
+* Kafka topic: `sifxml.processed`, message: `TOPIC topic.stream m:n:doc-id` + _xml-node_ >> Kafka topic: `sms.indexer`, message: tuple representing graph information of _xml-node_
 * Kafka topic: `sms.indexer`, message: tuple representing graph information of _xml-node_ >> Redis: sets representing the contribution of _xml-node_ to the graph of nodes
 
-* Kafka topic: `sifxml.processed`, message: `TOPIC topic.stream m:n` + _xml-node_ >> Moneta key: _xml-node_ RefId, value: _xml-node_
+* Kafka topic: `sifxml.processed`, message: `TOPIC topic.stream m:n:doc-id` + _xml-node_ >> Moneta key: _xml-node_ RefId, value: _xml-node_
 
 * HTTP POST _staffcsv_ to  `/:naplan/:csv_staff/` 
   * >> Kafka topic: `naplan.csv_staff`, message: _staffcsv_ 
@@ -93,6 +93,15 @@ The NIAS workflow uses a chain of microservices, receiving content from a REST c
   * **Output**: Stream of messages from Kafka stream `/:topic/:stream`
     * **Content**: JSON objects with keys `data`, `key`, `consumer_offset`, `hwm` (= highwater mark), `restart_from` (= next offset)
 
+* `ssf/ssf_server.rb`
+  * **Input**: HTTP GET from `/csverrors`
+  * **Output**: Stream of messages from Kafka streams `csv.errors`, `sifxml.errors`, `naplan.srm_errors`
+    * **Content*: Header: `m:n:i type` followed by the error message
+      * type: type of error reported
+      * m: ordinal number of message within the error type
+      * n: total number of error messages within the error type
+      * i: record id, if the errors are being reported per record rather than for an entire file
+
 ## SSF microservices
 
 * `cons-prod-sif-bulk-ingest-validate.rb`
@@ -102,7 +111,7 @@ The NIAS workflow uses a chain of microservices, receiving content from a REST c
     * **Content**: All well-formedness or validation errors from parsing _xml_, the concatenation of _xml-fragment1_, _xml-fragment2_, _xml-fragment3_ ... (with `===snip nn===` stripped out)
     * **Constraint**: _xml_ is malformed or invalid
   * **Output 2**: Kafka stream **sifxml.validated**
-    * **Content**: _xml-node1_, _xml-node2_, _xml-node3_, ... : one message for each child node of _xml_, each message with header `TOPIC: topic.stream m:n` (m-th record out of n)
+    * **Content**: _xml-node1_, _xml-node2_, _xml-node3_, ... : one message for each child node of _xml_, each message with header `TOPIC: topic.stream m:n:doc-id` (m-th record out of n, with a hash used to identify the document that the messages came from)
     * **Constraint**: _xml_ is valid
 
 * `cons-prod-sif-ingest-validate.rb` 
@@ -112,7 +121,7 @@ The NIAS workflow uses a chain of microservices, receiving content from a REST c
     * **Content**: All well-formedness or validation errors from parsing _xml_. Add CSV original line if SIF document originates in CSV.
     * **Constraint**: _xml_ is malformed or invalid
   * **Output 2**: Kafka stream **sifxml.validated**
-    * **Content**: _xml-node1_, _xml-node2_, _xml-node3_, ... : one message for each child node of _xml_, each message with header `TOPIC: topic.stream m:n` (m-th record out of n)
+    * **Content**: _xml-node1_, _xml-node2_, _xml-node3_, ... : one message for each child node of _xml_, each message with header `TOPIC: topic.stream m:n:doc-id` (m-th record out of n, with a hash used to identify the payload that the messages came from)
     * **Constraint**: _xml_ is valid
 
 * `cons-prod-sif-process.rb` 
@@ -124,7 +133,7 @@ The NIAS workflow uses a chain of microservices, receiving content from a REST c
 
 * `cons-prod-privacyfilter.rb`  
   * **Input**: Kafka stream **sifxml.processed**
-    * **Format**: SIF/XML object _xml-node_ with header `TOPIC: topic.stream m:n`
+    * **Format**: SIF/XML object _xml-node_ with header `TOPIC: topic.stream m:n:doc-id`
   * **Output 1**: Kafka stream `topic.stream`.**none**
     * **Content**: _xml-node_ with all content matching xpaths in privacyfilters/
   * **Output 2**: Kafka stream `topic.stream`.**low**
@@ -140,7 +149,7 @@ The NIAS workflow uses a chain of microservices, receiving content from a REST c
 
 * `cons-prod-sif-parser.rb`
   * **Input**: Kafka stream **sifxml.processed**
-    * **Format**: SIF/XML object _xml-node_ with header `TOPIC: topic.stream m:n`
+    * **Format**: SIF/XML object _xml-node_ with header `TOPIC: topic.stream m:n:doc-id`
   * **Output**: Kafka stream **sms.indexer**
     * **Content**: JSON tuple used to represent graphable information about _xml-node_: 
       * `type` => _xml-node_ name
@@ -157,13 +166,13 @@ The NIAS workflow uses a chain of microservices, receiving content from a REST c
 
 * `cons-sms-storage.rb`
   * **Input**: Kafka stream **sifxml.processed**
-    * **Format**: SIF/XML object _xml-node_ with header `TOPIC: topic.stream m:n`
+    * **Format**: SIF/XML object _xml-node_ with header `TOPIC: topic.stream m:n:doc-id`
   * **Output**: Moneta Key/Value database
     * **Content**: Key: _xml-node_ RefId; Value: _xml-node_
 
 * `cons-sms-json-storage.rb`
   * **Input**: Kafka stream **json.storage**
-    * **Format**: JSON object _json_ with header `TOPIC: topic.stream m:n`
+    * **Format**: JSON object _json_ with header `TOPIC: topic.stream m:n:doc-id`
   * **Output**: Moneta Key/Value database
     * **Content**: Key: _topic.stream::id_ (where id is extracted from record); Value: _json_
 
