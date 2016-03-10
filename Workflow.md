@@ -34,6 +34,7 @@ The NIAS workflow uses a chain of microservices, receiving content from a REST c
   * >> Kafka topic: `sifxml.processed `, message: `TOPIC naplan.sifxmlout` + _csv2sif_(_studentcsv_) + Platform Student Identifier 
   * >> Kafka topic: `naplan.sifxmlout.none `, message: _csv2sif_(_studentcsv_)  + Platform Student Identifier 
   * >> Moneta key: `naplan.csv`::LocalId(_studentcsv_), value: _studentcsv_ 
+  * >> Kafka topic: `naplan.filereport`, message: report on contents of file
 * HTTP POST _staffxml_ to  `/:naplan/:sifxml_staff/` 
   * >> Kafka topic: `naplan.sifxml_staff.none`, message: _staffxml_ 
   * >> Kafka topic: `naplan.csvstaff_out `, message: _sif2csv_(_staffxml_) 
@@ -43,6 +44,7 @@ The NIAS workflow uses a chain of microservices, receiving content from a REST c
   * >> Kafka topic: `naplan.sifxml.none`, message: _studentxml_ + Platform Student Identifier 
   * >> Kafka topic: `naplan.csv_out `, message: _sif2csv_(_studentxml_) 
   * >> Moneta key: RefId(_studentxml_), value: _studentxml_
+  * >> Kafka topic: `naplan.filereport`, message: report on contents of file
 
 
 
@@ -245,6 +247,6 @@ The NIAS workflow uses a chain of microservices, receiving content from a REST c
 * `cons-prod-file-report.rb`
   * **Input**: Kafka stream **sifxml.processed**
     * **Format**: XML following NAPLAN specification for student records
-  * **Output**: Kafka stream **naplan.srm_errors**
+  * **Output**: Kafka stream **naplan.filereport**
     * **Content**: Report of number of schools, students, and student per year level, for each new doc-id seen (representing a new payload loaded into NIAS)
     * **Constraint**: XML source topic is `naplan.sifxml` or `naplan.sifxml_staff`
